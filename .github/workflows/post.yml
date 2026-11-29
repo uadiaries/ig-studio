@@ -1,10 +1,10 @@
 name: Post to Instagram
 
 on:
-  schedule:
-    - cron: "30 13 * * *"   # 7:00 PM IST - Reel
-    - cron: "0 15 * * *"    # 8:30 PM IST - Carousel
-    - cron: "30 16 * * *"   # 10:00 PM IST - backup (does nothing if both posts already went out)
+  # Schedule paused until the Meta business restriction is reviewed (no token yet). To resume, restore:
+  #   - cron: "30 13 * * *"   # 7:00 PM IST - Reel
+  #   - cron: "0 15 * * *"    # 8:30 PM IST - Carousel
+  #   - cron: "30 16 * * *"   # 10:00 PM IST - backup
   workflow_dispatch:
     inputs:
       dry_run:
