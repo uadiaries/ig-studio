@@ -256,6 +256,18 @@ def _story_reel(product, nth, cfg, cover, out_path, workdir):
     plan.update(format="story", link_line="Link in bio", cover=cover, pill_text="Follow for more")
     hc = cfg.get("studio_hi", {})
     style = hc.get("story_voice_style") or hc["voice_style"]
+    # every character gets its own voice (male / female), so it sounds like a real conversation
+    male_g, female_g = ["Charon", "Puck", "Orus"], ["Leda", "Kore", "Aoede", "Zephyr"]
+    st_m = ("Ek 30 saal ke friendly Indian bhaiya ki tarah, baatcheet karte hue natural Hindi mein bolo: asli baatcheet jaisa andaaz, halka mazaak. "
+            "Padhne jaisa bilkul nahi. Ye line mat bolna, sirf neeche ka text bolo")
+    st_f = ("Ek 25-30 saal ki Indian ladki ki tarah, dost se baatcheet karte hue natural Hindi mein bolo: emotion ke saath (pareshani mein dheema, "
+            "samjhate waqt garm aur confident, khushi mein halka hansi). Padhne jaisa bilkul nahi. Ye line mat bolna, sirf neeche ka text bolo")
+    vm, used = {}, {"m": 0, "f": 0}
+    for cid, c in plan["characters"].items():
+        g = "m" if c.get("kind") in ("man", "elder", "kid") else "f"
+        pool = male_g if g == "m" else female_g
+        vm[cid] = (pool[used[g] % len(pool)], "hi-IN-MadhurNeural" if g == "m" else "hi-IN-SwaraNeural", st_m if g == "m" else st_f)
+        used[g] += 1
 
     def run(engine):
         durs, evs = [], []
@@ -265,11 +277,12 @@ def _story_reel(product, nth, cfg, cover, out_path, workdir):
                 path = path.replace(".mp3", ".wav")
                 evs.append(_fake(sc["hi"], path))
             elif engine == "gemini":
-                evs.append(tts.synth_gemini(sc["hi"], hc.get("gemini_voice", "Leda"),
-                                            hc.get("gemini_tts_models", ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"]), style, path))
+                gv, _ev, sty = vm.get(sc.get("who"), ("Leda", "hi-IN-SwaraNeural", style))
+                evs.append(tts.synth_gemini(sc["hi"], gv, hc.get("gemini_tts_models", ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"]), sty, path))
                 time.sleep(6)
             else:
-                evs.append(tts.synth(sc["hi"], hc.get("edge_voice", "hi-IN-SwaraNeural"), hc.get("edge_rate", "+0%"), path))
+                _g, ev_, _s = vm.get(sc.get("who"), ("Leda", hc.get("edge_voice", "hi-IN-SwaraNeural"), style))
+                evs.append(tts.synth(sc["hi"], ev_, hc.get("edge_rate", "+0%"), path))
                 time.sleep(0.3)
             sc["audio"] = path
             durs.append(tts.duration(path))
@@ -278,7 +291,7 @@ def _story_reel(product, nth, cfg, cover, out_path, workdir):
     try:
         durs, evs = run("gemini")
     except Exception as exc:  # noqa: BLE001
-        print(f"[reel] Gemini voice failed ({exc}); using the edge voice for the WHOLE reel")
+        print(f"[reel] Gemini voice failed ({exc}); using the edge voices for the WHOLE reel")
         durs, evs = run("edge")
     voice_items, events = timeline.build(plan, durs, evs)
     wav = os.path.join(workdir, "mix.wav")
