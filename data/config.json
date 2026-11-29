@@ -1,0 +1,60 @@
+{
+  "handle": "@uzmaazreen.studio",
+  "ig_user_id": "17841425701964826",
+  "store_url": "https://payhip.com/UzmaAzreenDigitalstudio",
+  "show_price": true,
+  "currency_symbol": "₹",
+  "video_method": "auto",
+  "ambient_audio": null,
+  "schedule_ist": {
+    "Mon": "reel",
+    "Tue": "carousel",
+    "Wed": "reel",
+    "Thu": "carousel",
+    "Fri": "reel",
+    "Sat": "reel",
+    "Sun": "carousel"
+  },
+  "min_gap_products": 8,
+  "base_hashtags": [
+    "#uzmaazreenstudio",
+    "#digitalproducts",
+    "#instantdownload",
+    "#printablepdf"
+  ],
+  "max_hashtags": 12,
+  "voice": {
+    "enabled": true,
+    "provider": "edge",
+    "voice": "en-IN-NeerjaNeural",
+    "rate": "+0%",
+    "price_word": "rupees",
+    "cta": "Link in bio."
+  },
+  "reel_style": "studio",
+  "daily_slots": [
+    {
+      "time": "19:00",
+      "format": "reel"
+    },
+    {
+      "time": "20:30",
+      "format": "carousel"
+    }
+  ],
+  "studio_hi": {
+    "enabled": true,
+    "gemini_voice": "Leda",
+    "gemini_tts_models": [
+      "gemini-3.1-flash-tts-preview",
+      "gemini-2.5-flash-preview-tts"
+    ],
+    "voice_style": "Ek 25 saal ki friendly Indian didi ki tarah, natural conversational Hindi mein bolo: garm, khush, expressive, jaise dost ko dil se samjha rahi ho. Sawaal par awaaz upar, zaroori baat par zor, halke halke natural pauses, kabhi halki si hansi. Padhne jaisa bilkul nahi, bolne jaisa. Ye line mat bolna, sirf neeche ka text bolo",
+    "edge_voice": "hi-IN-SwaraNeural",
+    "edge_rate": "+0%",
+    "story_voice_style": "Ek 25 saal ki friendly Indian didi ki tarah, ek dilchasp kahani sunate hue natural Hindi mein bolo: kahani sunane wala andaaz, halka drama, sawal par awaaz upar, surprise par tez, sukoon wali baat par naram aur dheemi, kabhi halki hansi. Padhne jaisa bilkul nahi, bolne jaisa. Ye line mat bolna, sirf neeche ka text bolo"
+  },
+  "studio_story": {
+    "enabled": true
+  }
+}
