@@ -214,6 +214,68 @@ def cmd_plan(args):
     return 0
 
 
+# ---------------------------------------------------------------- pack (for manual scheduling in Meta Business Suite)
+
+def cmd_pack(args):
+    """Renders `--days` days of posts (reel + carousel per day) into out/pack/<date>/, with a ready caption for each.
+    You schedule them yourself in Meta Business Suite. The history is updated so the next pack continues with new products."""
+    import datetime as dt
+    import shutil
+    cfg = load_json("config.json")
+    products = load_json("products.json")
+    history = load_json("history.json", [])
+    slots = cfg.get("daily_slots") or [{"time": "19:00", "format": "reel"}, {"time": "20:30", "format": "carousel"}]
+    start = content.now_ist().date() + dt.timedelta(days=1)
+    pack = os.path.join(OUT, "pack")
+    shutil.rmtree(OUT, ignore_errors=True)
+    os.makedirs(pack, exist_ok=True)
+    lines = ["# Instagram pack: schedule each item in Meta Business Suite (Planner -> Create post / Reel -> Schedule)", ""]
+    for d in range(args.days):
+        day = (start + dt.timedelta(days=d))
+        date = day.strftime("%Y-%m-%d")
+        for slot in slots:
+            fmt = slot["format"]
+            product = content.pick_product(products, history, cfg, None)
+            angle = content.pick_angle(product, fmt, history)
+            nth = content.times_promoted(product, history)
+            pal = render.palette_for(product["id"])
+            cover = render.load_cover(product, os.path.join(OUT, ".cache"))
+            stem = f"{date}-{slot['time'].replace(':', '')}-{fmt}"
+            print(f"[pack] {date} {slot['time']} {fmt} · {product['id']} ({product['title']}) · {angle}", flush=True)
+            try:
+                if fmt == "reel":
+                    script = content.reel_script(product, angle, nth)
+                    with tempfile.TemporaryDirectory() as tmp:
+                        files = render_reel(product, script, pal, cover, cfg, stem, tmp, nth)
+                else:
+                    script = content.carousel_script(product, angle, nth)
+                    files = render_carousel(product, script, pal, cover, cfg, stem)
+            except Exception as exc:  # noqa: BLE001
+                print(f"[pack] FAILED {date} {fmt}: {exc!r}; skipping this one", flush=True)
+                continue
+            caption = content.build_caption(product, angle, script, cfg, fmt)
+            if fmt == "reel" and cfg.get("reel_style") == "studio":
+                try:
+                    from . import reelstyle
+                    caption = reelstyle.LAST.get("caption") or caption
+                except Exception:  # noqa: BLE001
+                    pass
+            folder = os.path.join(pack, f"{date}_{slot['time'].replace(':', '')}_{fmt}")
+            os.makedirs(folder, exist_ok=True)
+            for f in files:
+                shutil.move(f, os.path.join(folder, os.path.basename(f)))
+            with open(os.path.join(folder, "caption.txt"), "w", encoding="utf-8") as fh:
+                fh.write(caption + "\n")
+            lines.append(f"- {date} {slot['time']} IST · {fmt} · {product['title']}  ->  folder {os.path.basename(folder)}")
+            history.append(dict(date=date, time_ist=slot["time"], product_id=product["id"], product_title=product["title"], format=fmt,
+                                angle=angle, status="published", note="packed for manual scheduling"))
+    with open(os.path.join(pack, "SCHEDULE.txt"), "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
+    save_json(os.path.join(DATA, "history.json"), history)
+    gh_output(packed="true")
+    return 0
+
+
 # ---------------------------------------------------------------- publish
 
 def cmd_publish(args):
@@ -278,10 +340,12 @@ def main(argv=None):
     p.add_argument("--format", default="auto", choices=["auto", "reel", "carousel"])
     p.add_argument("--product", default="")
     p.add_argument("--force", action="store_true")
+    pk = sub.add_parser("pack")
+    pk.add_argument("--days", type=int, default=3)
     sub.add_parser("publish")
     sub.add_parser("check")
     args = ap.parse_args(argv)
-    return {"plan": cmd_plan, "publish": cmd_publish, "check": cmd_check}[args.cmd](args)
+    return {"plan": cmd_plan, "pack": cmd_pack, "publish": cmd_publish, "check": cmd_check}[args.cmd](args)
 
 
 if __name__ == "__main__":
