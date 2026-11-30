@@ -214,6 +214,8 @@ def _hindi_reel(product, nth, cfg, cover, out_path, workdir):
             else:
                 evs.append(tts.synth(sc["hi"], hc.get("edge_voice", "hi-IN-SwaraNeural"), hc.get("edge_rate", "+0%"), path))
                 time.sleep(0.3)
+            if not os.environ.get("STUDIO_FAKE_TTS"):
+                tts.shift(path, vm.get(sc.get("who"), (0, 0, 0, 1.0))[3])
             sc["audio"] = path
             durs.append(tts.duration(path))
         return durs, evs
@@ -262,11 +264,16 @@ def _story_reel(product, nth, cfg, cover, out_path, workdir):
             "Padhne jaisa bilkul nahi. Ye line mat bolna, sirf neeche ka text bolo")
     st_f = ("Ek 25-30 saal ki Indian ladki ki tarah, dost se baatcheet karte hue natural Hindi mein bolo: emotion ke saath (pareshani mein dheema, "
             "samjhate waqt garm aur confident, khushi mein halka hansi). Padhne jaisa bilkul nahi. Ye line mat bolna, sirf neeche ka text bolo")
+    st_k = ("Ek chhote bachche ki tarah, masoom aur utsuk awaaz mein natural Hindi bolo, baatcheet jaisa. Ye line mat bolna, sirf neeche ka text bolo")
+    st_e = ("Ek buzurg, anubhavi Indian dadi/dada ki tarah, naram aur sehjata se natural Hindi mein baatcheet karte hue bolo. Ye line mat bolna, sirf neeche ka text bolo")
+    pitch = {"kid": 1.32, "girl": 1.22, "elder": 0.9}
     vm, used = {}, {"m": 0, "f": 0}
-    for cid, c in plan["characters"].items():
+    for cid in sorted(plan["characters"], key=lambda c: c != "uzma"):      # Uzma always gets the first female voice
+        c = plan["characters"][cid]
         g = "m" if c.get("kind") in ("man", "elder", "kid") else "f"
         pool = male_g if g == "m" else female_g
-        vm[cid] = (pool[used[g] % len(pool)], "hi-IN-MadhurNeural" if g == "m" else "hi-IN-SwaraNeural", st_m if g == "m" else st_f)
+        sty = st_k if c.get("kind") in ("kid", "girl") else st_e if c.get("kind") == "elder" else (st_m if g == "m" else st_f)
+        vm[cid] = (pool[used[g] % len(pool)], "hi-IN-MadhurNeural" if g == "m" else "hi-IN-SwaraNeural", sty, pitch.get(c.get("kind"), 1.0))
         used[g] += 1
 
     def run(engine):
@@ -277,11 +284,11 @@ def _story_reel(product, nth, cfg, cover, out_path, workdir):
                 path = path.replace(".mp3", ".wav")
                 evs.append(_fake(sc["hi"], path))
             elif engine == "gemini":
-                gv, _ev, sty = vm.get(sc.get("who"), ("Leda", "hi-IN-SwaraNeural", style))
+                gv, _ev, sty, _pt = vm.get(sc.get("who"), ("Leda", "hi-IN-SwaraNeural", style, 1.0))
                 evs.append(tts.synth_gemini(sc["hi"], gv, hc.get("gemini_tts_models", ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"]), sty, path))
                 time.sleep(6)
             else:
-                _g, ev_, _s = vm.get(sc.get("who"), ("Leda", hc.get("edge_voice", "hi-IN-SwaraNeural"), style))
+                _g, ev_, _s, _pt = vm.get(sc.get("who"), ("Leda", hc.get("edge_voice", "hi-IN-SwaraNeural"), style, 1.0))
                 evs.append(tts.synth(sc["hi"], ev_, hc.get("edge_rate", "+0%"), path))
                 time.sleep(0.3)
             sc["audio"] = path
@@ -314,11 +321,15 @@ def _story_reel(product, nth, cfg, cover, out_path, workdir):
 def make_reel(product, nth, cfg, cover, out_path, workdir):
     LAST.clear()
     if (cfg.get("studio_story") or {}).get("enabled") and os.environ.get("GEMINI_API_KEY"):
-        try:
-            return _story_reel(product, nth, cfg, cover, out_path, workdir)
-        except Exception as exc:  # noqa: BLE001
-            print(f"[reel] story style failed ({exc!r}); trying the Hindi tips style")
-            LAST.clear()
+        last = None
+        for attempt in range(2):                      # story style only: never fall back to the older (Hindi text / tips) styles
+            try:
+                return _story_reel(product, nth, cfg, cover, out_path, workdir)
+            except Exception as exc:  # noqa: BLE001
+                last = exc
+                LAST.clear()
+                print(f"[reel] story style attempt {attempt + 1}/2 failed: {exc!r}")
+        raise RuntimeError(f"story reel failed: {last!r}")
     if (cfg.get("studio_hi") or {}).get("enabled") and os.environ.get("GEMINI_API_KEY"):
         try:
             return _hindi_reel(product, nth, cfg, cover, out_path, workdir)

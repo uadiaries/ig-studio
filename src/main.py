@@ -65,6 +65,8 @@ def render_reel(product, script, pal, cover, cfg, stem, workdir, nth=0):
             reelstyle.make_reel(product, nth, cfg, cover, out, workdir)
             return [out]
         except Exception as exc:  # noqa: BLE001
+            if (cfg.get("studio_story") or {}).get("enabled") and os.environ.get("GEMINI_API_KEY"):
+                raise                                   # story style is the only style we want; no silent fallback
             print(f"[reel] studio style failed ({exc!r}); using the earlier motion style instead")
     if cfg.get("reel_style", "motion") in ("motion", "studio"):
         return render_reel_motion(product, script, pal, cover, cfg, stem, workdir, out)
@@ -141,7 +143,8 @@ def render_carousel(product, script, pal, cover, cfg, stem):
             print(f"[carousel] story style, {len(files)} pages")
             return files
         except Exception as exc:  # noqa: BLE001
-            print(f"[carousel] story style failed ({exc!r}); using the list-style carousel")
+            print(f"[carousel] story style failed ({exc!r})")
+            raise
     files = []
     for i, (kind, header, items) in enumerate(script["slides"], start=1):
         if kind == "cover":
@@ -268,7 +271,12 @@ def cmd_pack(args):
                     script = content.carousel_script(product, angle, nth)
                     files = render_carousel(product, script, pal, cover, cfg, stem)
             except Exception as exc:  # noqa: BLE001
-                print(f"[pack] FAILED {date} {fmt}: {exc!r}; skipping this one", flush=True)
+                import traceback
+                msg = f"{date} {slot['time']} {fmt} ({product['title']}): {exc!r}"
+                print(f"[pack] FAILED {msg}; skipping this one", flush=True)
+                lines.append(f"- FAILED {msg}")
+                with open(os.path.join(pack, "ERRORS.txt"), "a", encoding="utf-8") as fh:
+                    fh.write(msg + "\n" + traceback.format_exc() + "\n")
                 continue
             caption = content.build_caption(product, angle, script, cfg, fmt)
             if fmt == "reel" and cfg.get("reel_style") == "studio":
