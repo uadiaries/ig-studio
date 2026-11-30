@@ -126,7 +126,22 @@ def render_reel_classic(product, script, pal, cover, cfg, stem, workdir, out):
     return [out]
 
 
+LAST_CAROUSEL_CAPTION = {}
+
+
 def render_carousel(product, script, pal, cover, cfg, stem):
+    LAST_CAROUSEL_CAPTION.clear()
+    if (cfg.get("studio_story") or {}).get("enabled") and os.environ.get("GEMINI_API_KEY"):
+        try:
+            import sys as _sys
+            _sys.path.insert(0, os.path.join(ROOT, "src", "studio"))
+            import storypost
+            files, plan = storypost.make_story_carousel(product, cfg, cover, stem, OUT)
+            LAST_CAROUSEL_CAPTION["text"] = storypost.caption(product, plan, cfg, content.clean_hashtags(product.get("tags", []), cfg))
+            print(f"[carousel] story style, {len(files)} pages")
+            return files
+        except Exception as exc:  # noqa: BLE001
+            print(f"[carousel] story style failed ({exc!r}); using the list-style carousel")
     files = []
     for i, (kind, header, items) in enumerate(script["slides"], start=1):
         if kind == "cover":
@@ -194,6 +209,8 @@ def cmd_plan(args):
             caption = reelstyle.LAST.get("caption") or caption
         except Exception:  # noqa: BLE001
             pass
+    if fmt == "carousel" and LAST_CAROUSEL_CAPTION.get("text"):
+        caption = LAST_CAROUSEL_CAPTION["text"]
     plan = {
         "date": today,
         "time_ist": now.strftime("%H:%M"),
@@ -260,6 +277,8 @@ def cmd_pack(args):
                     caption = reelstyle.LAST.get("caption") or caption
                 except Exception:  # noqa: BLE001
                     pass
+            if fmt == "carousel" and LAST_CAROUSEL_CAPTION.get("text"):
+                caption = LAST_CAROUSEL_CAPTION["text"]
             folder = os.path.join(pack, f"{date}_{slot['time'].replace(':', '')}_{fmt}")
             os.makedirs(folder, exist_ok=True)
             for f in files:
