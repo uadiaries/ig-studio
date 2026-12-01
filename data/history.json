@@ -432,5 +432,65 @@
     "angle": "audience",
     "status": "published",
     "note": "packed for manual scheduling"
+  },
+  {
+    "date": "2026-12-02",
+    "time_ist": "19:00",
+    "product_id": "rbXS2",
+    "product_title": "The Girl Who Kept Going",
+    "format": "reel",
+    "angle": "showcase",
+    "status": "published",
+    "note": "packed for manual scheduling"
+  },
+  {
+    "date": "2026-12-02",
+    "time_ist": "20:30",
+    "product_id": "UxsAz",
+    "product_title": "A Guide to Self-Care",
+    "format": "carousel",
+    "angle": "audience",
+    "status": "published",
+    "note": "packed for manual scheduling"
+  },
+  {
+    "date": "2026-12-03",
+    "time_ist": "19:00",
+    "product_id": "iwUuE",
+    "product_title": "How to Manage Your First Salary",
+    "format": "reel",
+    "angle": "audience",
+    "status": "published",
+    "note": "packed for manual scheduling"
+  },
+  {
+    "date": "2026-12-03",
+    "time_ist": "20:30",
+    "product_id": "TWmOX",
+    "product_title": "My Little Duas",
+    "format": "carousel",
+    "angle": "audience",
+    "status": "published",
+    "note": "packed for manual scheduling"
+  },
+  {
+    "date": "2026-12-04",
+    "time_ist": "19:00",
+    "product_id": "3e1yt",
+    "product_title": "How to Grow Your Own Vegetables",
+    "format": "reel",
+    "angle": "audience",
+    "status": "published",
+    "note": "packed for manual scheduling"
+  },
+  {
+    "date": "2026-12-04",
+    "time_ist": "20:30",
+    "product_id": "A3cW8",
+    "product_title": "A Little Place to Breathe",
+    "format": "carousel",
+    "angle": "audience",
+    "status": "published",
+    "note": "packed for manual scheduling"
   }
 ]
