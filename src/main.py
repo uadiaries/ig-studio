@@ -138,7 +138,11 @@ def render_carousel(product, script, pal, cover, cfg, stem):
             import sys as _sys
             _sys.path.insert(0, os.path.join(ROOT, "src", "studio"))
             import storypost
-            files, plan = storypost.make_story_carousel(product, cfg, cover, stem, OUT)
+            if (cfg.get("studio_story") or {}).get("carousel_style", "collage") == "collage":
+                import collage
+                files, plan = collage.make_collage_carousel(product, cfg, cover, stem, OUT)
+            else:
+                files, plan = storypost.make_story_carousel(product, cfg, cover, stem, OUT)
             LAST_CAROUSEL_CAPTION["text"] = storypost.caption(product, plan, cfg, content.clean_hashtags(product.get("tags", []), cfg))
             print(f"[carousel] story style, {len(files)} pages")
             return files
