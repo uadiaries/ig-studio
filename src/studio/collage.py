@@ -59,9 +59,15 @@ def hand(size):
     return f
 
 
+_COUNT = [0]
+
+
 def pick_palette(nth=0, today=None):
+    """Every carousel in a run gets the NEXT colour (so a pack never repeats a colour back-to-back); runs start on a different one each day."""
     d = (today or datetime.date.today()).toordinal()
-    return PALETTES[(d + nth * 3) % len(PALETTES)]
+    i = (d + _COUNT[0] * 3 + nth) % len(PALETTES)
+    _COUNT[0] += 1
+    return PALETTES[i]
 
 
 # ------------------------------------------------------------------ background
@@ -385,43 +391,87 @@ def cover(plan, hook, p, seed):
     return im.convert("RGB")
 
 
-def story_page(plan, text, who, emo, pose, page, total, p, seed, product_obj=None):
-    rnd = random.Random(seed)
-    im = background(p, seed)
-    d = ImageDraw.Draw(im, "RGBA")
-    # header
-    pill(im, (60, 84), f"kahani  {page}/{total}", F("Medium", 28), p["ink"] + (255,), (255, 255, 255, 255), pad=24)
+def _speaker(im, plan, who, pose, emo, cx, head_y, scale=0.95):
     if who and plan["characters"].get(who):
-        pill(im, (60, 164), who.upper(), F("Bold", 30), (255, 255, 255, 235), p["ink"] + (255,), pad=24)
-    left = page % 2 == 0
-    # paper card with the line
-    cw = 900
-    ph = ImageDraw.Draw(Image.new("RGB", (4, 4)))
-    f, ls, size = fit_lines(ph, text, cw - 120, 520)
-    ch = int(len(ls) * size * 1.3 + 130)
-    ch = max(ch, 340)
-    card, pad = paper_card(cw, ch, p, rnd, lined=True, tape=True)
-    cd = ImageDraw.Draw(card, "RGBA")
-    ty = pad + (ch - len(ls) * size * 1.3) / 2 + 4
-    for i, ln in enumerate(ls):
-        cd.text((pad + cw / 2, ty + i * size * 1.3), ln, font=f, fill=p["ink"], anchor="mt")
-    cy = 300 + ch / 2 + 20
-    finish_card(im, card, pad, W / 2 + (-14 if left else 14), cy, p, rnd, rot=rnd.uniform(-1.8, 1.8))
-    # speaker as sticker peeking from the bottom
-    cx = 250 if left else 830
-    if who and plan["characters"].get(who):
-        lay = SP._char_layer(plan["characters"][who], pose or "down", emo or "happy", "wide", 0.95, cx, max(cy + ch / 2 + 90, 930))
+        lay = SP._char_layer(plan["characters"][who], pose or "down", emo or "happy", "wide", scale, cx, head_y)
         st, pd = SP._sticker(lay, 12)
         im.alpha_composite(st, (-pd, -pd))
-    # object sticker + doodles
-    ox = 880 if left else 190
-    oname = rnd.choice(list(OBJECTS))
-    stick(im, OBJECTS[oname](p), ox, 1140, rot=rnd.uniform(-16, 16), scale=0.62)
-    doodles(im, p, rnd, [(W - 240 if left else 300, 60, W - 60 if left else 520, 200), (430, 1200, 640, 1300)])
+
+
+def _swipe(im, p, page, total):
     d = ImageDraw.Draw(im, "RGBA")
     if page < total:
-        d.text((W - 170, H - 52), "swipe", font=hand(52), fill=p["ink"], anchor="rm")
-        arrow(d, W - 150, H - 50, W - 60, H - 50, p["ink"] + (255,), bend=0, w=6)
+        d.text((W - 190, 84), "swipe", font=hand(52), fill=p["ink"], anchor="rm")
+        arrow(d, W - 170, 86, W - 62, 86, p["ink"] + (255,), bend=0, w=6)
+
+
+def story_page(plan, text, who, emo, pose, page, total, p, seed, product_obj=None):
+    """Three rotating layouts so the swipe never feels repetitive: A card on top + character below, B character on top + card below,
+    C big quote straight on the paper with a highlighter."""
+    rnd = random.Random(seed)
+    im = background(p, seed)
+    layout = (page - 2) % 3
+    left = page % 2 == 0
+    ph = ImageDraw.Draw(Image.new("RGB", (4, 4)))
+    pill(im, (60, 84), f"kahani  {page}/{total}", F("Medium", 28), p["ink"] + (255,), (255, 255, 255, 255), pad=24)
+    if layout == 0:
+        if who and plan["characters"].get(who):
+            pill(im, (60, 164), who.upper(), F("Bold", 30), (255, 255, 255, 235), p["ink"] + (255,), pad=24)
+        cw = 900
+        f, ls, size = fit_lines(ph, text, cw - 120, 520)
+        ch = max(int(len(ls) * size * 1.3 + 130), 340)
+        card, pad = paper_card(cw, ch, p, rnd, lined=True, tape=True)
+        cd = ImageDraw.Draw(card, "RGBA")
+        ty = pad + (ch - len(ls) * size * 1.3) / 2 + 4
+        for i, ln in enumerate(ls):
+            cd.text((pad + cw / 2, ty + i * size * 1.3), ln, font=f, fill=p["ink"], anchor="mt")
+        cy = 300 + ch / 2 + 20
+        finish_card(im, card, pad, W / 2 + (-14 if left else 14), cy, p, rnd, rot=rnd.uniform(-1.8, 1.8))
+        _speaker(im, plan, who, pose, emo, 250 if left else 830, max(cy + ch / 2 + 90, 930))
+        stick(im, OBJECTS[rnd.choice(list(OBJECTS))](p), 880 if left else 190, 1140, rot=rnd.uniform(-16, 16), scale=0.62)
+        doodles(im, p, rnd, [(W - 240 if left else 300, 170, W - 60 if left else 520, 290), (430, 1200, 640, 1300)])
+    elif layout == 1:
+        # big character high up, rounded white speech card layered OVER its lower body
+        _speaker(im, plan, who, pose, emo, 300 if left else 780, 330, 1.05)
+        if who and plan["characters"].get(who):
+            d = ImageDraw.Draw(im, "RGBA")
+            nf = hand(70)
+            d.text((W - 70 if left else 70, 200), who.lower() + " kehti hai..." if who == "uzma" else who.lower() + " kehta hai...", font=nf, fill=p["accent"], anchor="rm" if left else "lm")
+        cw = 940
+        f, ls, size = fit_lines(ph, text, cw - 110, 400, sizes=range(56, 33, -2))
+        ch = max(int(len(ls) * size * 1.3 + 110), 280)
+        card = Image.new("RGBA", (cw + 140, ch + 140), (0, 0, 0, 0))
+        cd = ImageDraw.Draw(card, "RGBA")
+        cd.rounded_rectangle((70, 70, 70 + cw, 70 + ch), radius=46, fill=PAPER + (255,), outline=p["ink"] + (255,), width=5)
+        ty = 70 + (ch - len(ls) * size * 1.3) / 2 + 4
+        for i, ln in enumerate(ls):
+            cd.text((70 + cw / 2, ty + i * size * 1.3), ln, font=f, fill=p["ink"], anchor="mt")
+        finish_card(im, card, 70, W / 2, H - 150 - ch / 2, p, rnd, rot=rnd.uniform(-1.2, 1.2), tape=False)
+        stick(im, OBJECTS[rnd.choice(list(OBJECTS))](p), 880 if left else 190, 470, rot=rnd.uniform(-18, 18), scale=0.7)
+        doodles(im, p, rnd, [(500, 140, 700, 300), (60 if left else 780, 700, 300 if left else 1020, 800)])
+    else:
+        # quote straight on the coloured paper
+        d = ImageDraw.Draw(im, "RGBA")
+        d.text((70, 330), "\u201c", font=F("lora", 260), fill=p["accent"] + (255,), anchor="lm")
+        f, ls, size = fit_lines(ph, text, W - 160, 640, sizes=range(104, 40, -3), font=lambda s: F("lora", s), lh=1.22)
+        y0 = 400
+        # highlighter behind one line
+        hi = min(len(ls) - 1, 1)
+        hl = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        wline = d.textlength(ls[hi], font=f)
+        ImageDraw.Draw(hl).rounded_rectangle((64, y0 + hi * size * 1.22 + size * 0.12, 64 + wline + 30, y0 + hi * size * 1.22 + size * 1.08), radius=10, fill=p["soft"] + (240,))
+        im.alpha_composite(hl.rotate(-0.8, resample=Image.BICUBIC))
+        d = ImageDraw.Draw(im, "RGBA")
+        for i, ln in enumerate(ls):
+            d.text((78, y0 + i * size * 1.22), ln, font=f, fill=p["ink"], anchor="lt")
+        by = y0 + len(ls) * size * 1.22 + 40
+        if who:
+            squiggle(d, 78, by, 200, p["accent"], 6)
+            d.text((78, by + 50), "- " + who, font=hand(64), fill=p["accent"], anchor="lm")
+        _speaker(im, plan, who, pose, emo, 790, max(by + 120, 930), 0.9)
+        stick(im, OBJECTS[rnd.choice(list(OBJECTS))](p), 190, 1190, rot=rnd.uniform(-16, 16), scale=0.66)
+        doodles(im, p, rnd, [(700, 170, 1000, 300), (60, 1000, 220, 1100)])
+    _swipe(im, p, page, total)
     return im.convert("RGB")
 
 
