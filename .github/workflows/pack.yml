@@ -7,6 +7,11 @@ on:
         description: "How many days of posts to prepare (1 reel + 1 carousel per day)"
         type: string
         default: "3"
+      only:
+        description: "What to make: carousel (fast, ~3 min), reel (slow), or both"
+        type: choice
+        options: [carousel, reel, both]
+        default: carousel
 
 permissions:
   contents: write
@@ -33,11 +38,11 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
-        run: python -m src.main pack --days "${{ inputs.days }}"
+        run: python -m src.main pack --days "${{ inputs.days }}" --only "${{ inputs.only }}"
       - name: Save the pack (download this from the run page)
         uses: actions/upload-artifact@v4
         with:
-          name: instagram-pack
+          name: instagram-pack-${{ inputs.only }}
           path: out/pack
           retention-days: 14
       - name: Save post history

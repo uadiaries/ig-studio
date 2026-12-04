@@ -249,6 +249,9 @@ def cmd_pack(args):
     products = load_json("products.json")
     history = load_json("history.json", [])
     slots = cfg.get("daily_slots") or [{"time": "19:00", "format": "reel"}, {"time": "20:30", "format": "carousel"}]
+    only = getattr(args, "only", "both")
+    if only != "both":
+        slots = [x for x in slots if x["format"] == only] or [{"time": "19:00" if only == "reel" else "20:30", "format": only}]
     start = content.now_ist().date() + dt.timedelta(days=1)
     pack = os.path.join(OUT, "pack")
     shutil.rmtree(OUT, ignore_errors=True)
@@ -373,6 +376,7 @@ def main(argv=None):
     p.add_argument("--force", action="store_true")
     pk = sub.add_parser("pack")
     pk.add_argument("--days", type=int, default=3)
+    pk.add_argument("--only", default="both", choices=["both", "carousel", "reel"])
     sub.add_parser("publish")
     sub.add_parser("check")
     args = ap.parse_args(argv)
