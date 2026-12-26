@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       days:
-        description: "How many days of posts to prepare (1 reel + 1 carousel per day)"
+        description: "How many days to prepare (30 = a full month)"
         type: string
         default: "3"
       only:
@@ -49,7 +49,7 @@ jobs:
         with:
           name: instagram-pack-${{ inputs.only }}
           path: out/pack
-          retention-days: 14
+          retention-days: 30
       - name: Save post history
         run: |
           git config user.name "Uzma Azreen Studio"

@@ -87,13 +87,20 @@ def _voice(product, script, cfg, workdir, stem):
 def render_reel_motion(product, script, pal, cover, cfg, stem, workdir, out):
     if cfg.get("reel_look") == "cute":
         pal = motion.cute_palette(sum(map(ord, stem)) % 5)
-    scenes = [motion.scene_hook(product, script["hook"], pal, cover, cfg), motion.scene_cover(product, pal, cover, cfg)]
+    soft = bool(script.get("soft"))            # relatable / value reel: no cover scene, no price, silent + sound effects
+    if soft:
+        cfg = dict(cfg, show_price=False)
+        scenes = [motion.scene_hook(product, script["hook"], pal, cover, cfg)]
+        kinds = ["hook"]
+    else:
+        scenes = [motion.scene_hook(product, script["hook"], pal, cover, cfg), motion.scene_cover(product, pal, cover, cfg)]
+        kinds = ["hook", "cover"]
     for i, item in enumerate(script["items"]):
         scenes.append(motion.scene_point(product, script["header"], item, i, len(script["items"]), pal, cover, cfg))
     scenes.append(motion.scene_cta(product, pal, cover, cfg))
-    kinds = ["hook", "cover"] + ["point"] * len(script["items"]) + ["cta"]
+    kinds += ["point"] * len(script["items"]) + ["cta"]
     durs = [SCENE_SECONDS[k] + 0.2 for k in kinds]
-    clips, clip_len, note = _voice(product, script, cfg, workdir, stem)
+    clips, clip_len, note = (None, None, "off (soft reel)") if soft else _voice(product, script, cfg, workdir, stem)
     if clip_len:
         durs = [max(d, c + 0.3 + 0.6) for d, c in zip(durs, clip_len)]
     total = sum(durs)
@@ -242,6 +249,22 @@ def cmd_plan(args):
 
 # ---------------------------------------------------------------- pack (for manual scheduling in Meta Business Suite)
 
+MONTH_MIX = ["relatable", "value", "sales", "relatable", "value", "relatable", "sales"]   # 3 relatable, 2 value, 2 sales per week
+
+
+def mix_script(product, base, rtype, nth):
+    """Relatable (pain line + 'sound familiar?') and value (what helps) reels reuse the same product data; sales keeps price + link."""
+    hooks = product["hooks"]
+    if rtype == "relatable":
+        items = (product.get("audience") or product["points"])[:3]
+        return {"hook": hooks[nth % len(hooks)], "header": product.get("audience_title") or "This is for you if", "items": items, "soft": True, "rtype": rtype}
+    if rtype == "value":
+        return {"hook": hooks[(nth + 1) % len(hooks)], "header": "What actually helps", "items": product["points"][:3], "soft": True, "rtype": rtype}
+    base = dict(base)
+    base["rtype"] = "sales"
+    return base
+
+
 def cmd_pack(args):
     """Renders `--days` days of posts (reel + carousel per day) into out/pack/<date>/, with a ready caption for each.
     You schedule them yourself in Meta Business Suite. The history is updated so the next pack continues with new products."""
@@ -275,11 +298,16 @@ def cmd_pack(args):
             nth = content.times_promoted(product, history)
             pal = render.palette_for(product["id"])
             cover = render.load_cover(product, os.path.join(OUT, ".cache"))
+            rlabel = ""
             stem = f"{date}-{slot['time'].replace(':', '')}-{fmt}"
             print(f"[pack] {date} {slot['time']} {fmt} · {product['id']} ({product['title']}) · {angle}", flush=True)
             try:
                 if fmt == "reel":
                     script = content.reel_script(product, angle, nth)
+                    if cfg.get("reel_look") == "cute":
+                        rtype = MONTH_MIX[d % len(MONTH_MIX)]
+                        script = mix_script(product, script, rtype, nth)
+                        rlabel = rtype
                     with tempfile.TemporaryDirectory() as tmp:
                         files = render_reel(product, script, pal, cover, cfg, stem, tmp, nth)
                 else:
@@ -308,7 +336,7 @@ def cmd_pack(args):
                 shutil.move(f, os.path.join(folder, os.path.basename(f)))
             with open(os.path.join(folder, "caption.txt"), "w", encoding="utf-8") as fh:
                 fh.write(caption + "\n")
-            lines.append(f"- {date} {slot['time']} IST · {fmt} · {product['title']}  ->  folder {os.path.basename(folder)}")
+            lines.append(f"- {date} {slot['time']} IST · {fmt} · {rlabel} · {product['title']}  ->  folder {os.path.basename(folder)}")
             history.append(dict(date=date, time_ist=slot["time"], product_id=product["id"], product_title=product["title"], format=fmt,
                                 angle=angle, status="published", note="packed for manual scheduling"))
     with open(os.path.join(pack, "SCHEDULE.txt"), "w", encoding="utf-8") as fh:
