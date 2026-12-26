@@ -12,6 +12,11 @@ on:
         type: choice
         options: [carousel, reel, both]
         default: carousel
+      reel_style:
+        description: "Reel type: sales = direct book-selling reel, story = story reel with characters"
+        type: choice
+        options: [sales, story]
+        default: sales
 
 permissions:
   contents: write
@@ -38,7 +43,7 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
-        run: python -m src.main pack --days "${{ inputs.days }}" --only "${{ inputs.only }}"
+        run: python -m src.main pack --days "${{ inputs.days }}" --only "${{ inputs.only }}" --reel-style "${{ inputs.reel_style }}"
       - name: Save the pack (download this from the run page)
         uses: actions/upload-artifact@v4
         with:

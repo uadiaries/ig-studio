@@ -250,6 +250,11 @@ def cmd_pack(args):
     history = load_json("history.json", [])
     slots = cfg.get("daily_slots") or [{"time": "19:00", "format": "reel"}, {"time": "20:30", "format": "carousel"}]
     only = getattr(args, "only", "both")
+    rs = getattr(args, "reel_style", "")
+    if rs == "sales":
+        cfg["reel_style"] = "motion"        # direct book-selling reel: hook, cover, key points, price + link
+    elif rs == "story":
+        cfg["reel_style"] = "studio"
     if only != "both":
         slots = [x for x in slots if x["format"] == only] or [{"time": "19:00" if only == "reel" else "20:30", "format": only}]
     start = content.now_ist().date() + dt.timedelta(days=1)
@@ -377,6 +382,7 @@ def main(argv=None):
     pk = sub.add_parser("pack")
     pk.add_argument("--days", type=int, default=3)
     pk.add_argument("--only", default="both", choices=["both", "carousel", "reel"])
+    pk.add_argument("--reel-style", default="", choices=["", "sales", "story"])
     sub.add_parser("publish")
     sub.add_parser("check")
     args = ap.parse_args(argv)
