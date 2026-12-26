@@ -44,15 +44,79 @@ def _layer(draw_fn, delay, sfx="pop", style="pop"):
     return Layer(canvas.crop(bbox), (bbox[0], bbox[1]), delay, sfx, style)
 
 
+CUTE = [
+    dict(bg=(251, 236, 238), card=(255, 252, 250), ink=(92, 62, 70), accent=(226, 132, 150), soft=(246, 208, 216), onaccent=(255, 255, 255)),   # blush
+    dict(bg=(236, 243, 229), card=(255, 253, 248), ink=(66, 84, 68), accent=(142, 176, 132), soft=(212, 228, 202), onaccent=(255, 255, 255)),   # sage
+    dict(bg=(255, 244, 214), card=(255, 253, 246), ink=(96, 74, 44), accent=(238, 176, 76), soft=(252, 230, 170), onaccent=(255, 255, 255)),    # butter
+    dict(bg=(232, 240, 250), card=(255, 253, 252), ink=(60, 76, 108), accent=(126, 160, 214), soft=(206, 222, 246), onaccent=(255, 255, 255)),  # sky
+    dict(bg=(242, 235, 250), card=(255, 252, 252), ink=(86, 68, 112), accent=(176, 148, 220), soft=(224, 210, 244), onaccent=(255, 255, 255)),  # lilac
+    dict(bg=(255, 237, 226), card=(255, 252, 249), ink=(104, 66, 52), accent=(238, 146, 112), soft=(252, 214, 194), onaccent=(255, 255, 255)),  # peach
+]
+HOOK_TAGS = ["psst, this is for you", "save this for later", "read this twice", "you needed this today", "send this to a friend"]
+
+
+def cute_palette(nth=0, today=None):
+    import datetime
+    d = (today or datetime.date.today()).toordinal()
+    return CUTE[(d + nth * 2) % len(CUTE)]
+
+
+def _sparkle(d, x, y, r, col, w=5):
+    d.line((x - r, y, x + r, y), fill=col, width=w)
+    d.line((x, y - r, x, y + r), fill=col, width=w)
+    q = r * 0.5
+    d.line((x - q, y - q, x + q, y + q), fill=col, width=max(2, w - 2))
+    d.line((x - q, y + q, x + q, y - q), fill=col, width=max(2, w - 2))
+
+
+def _heart(d, cx, cy, s, col):
+    pts = [(cx + s * 16 * math.sin(t) ** 3 / 16, cy - s * (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)) / 16)
+           for t in [i * math.pi / 45 for i in range(91)]]
+    d.polygon(pts, fill=col)
+
+
+def _cute_bg(pal, cfg):
+    img = Image.new("RGBA", REEL, pal["bg"] + (255,))
+    d = ImageDraw.Draw(img, "RGBA")
+    d.ellipse((-340, -260, 560, 560), fill=pal["soft"] + (170,))
+    d.ellipse((620, 1400, 1500, 2300), fill=pal["soft"] + (170,))
+    for y in range(50, REEL[1], 64):
+        for x in range(50, REEL[0], 64):
+            d.ellipse((x - 2, y - 2, x + 2, y + 2), fill=(255, 255, 255, 120))
+    col = pal["accent"] + (255,)
+    _sparkle(d, 930, 330, 26, col)
+    _sparkle(d, 990, 400, 12, col, 4)
+    _sparkle(d, 120, 1500, 24, col)
+    _heart(d, 960, 1560, 26, pal["accent"] + (230,))
+    _heart(d, 130, 520, 18, pal["accent"] + (200,))
+    d.ellipse((880, 1450, 896, 1466), outline=col, width=4)
+    img = img.convert("RGB")
+    render.brand_label(ImageDraw.Draw(img), REEL, pal, cfg["handle"], 270)
+    return img
+
+
+def _tape(pal, w=230, h=64):
+    t = Image.new("RGBA", (w, h), pal["accent"] + (200,))
+    td = ImageDraw.Draw(t)
+    for x in range(0, w, 16):
+        td.line((x, 0, x + 8, h), fill=(255, 255, 255, 70), width=4)
+    return t.rotate(-4, expand=True, resample=Image.BICUBIC)
+
+
 def _scene_bg(pal, cover, cfg):
+    if cfg.get("reel_look") == "cute":
+        return _cute_bg(pal, cfg)
     img, _ = render._scene_base(pal, cover, cfg)
     return img.convert("RGB")
 
 
 def scene_hook(product, text, pal, cover, cfg):
     bg = _scene_bg(pal, cover, cfg)
+    cute = cfg.get("reel_look") == "cute"
+    tag = HOOK_TAGS[len(text) % len(HOOK_TAGS)]
     L = [
-        _layer(lambda c, d: d.rounded_rectangle((REEL[0] // 2 - 70, 640, REEL[0] // 2 + 70, 652), radius=6, fill=pal["accent"]), 0.05, "tick"),
+        _layer(lambda c, d: render.pill(d, REEL[0] // 2, 600, tag, font(40, "Medium"), pal["accent"], pal["onaccent"]), 0.02, "tick") if cute else None,
+        _layer(lambda c, d: d.rounded_rectangle((REEL[0] // 2 - 70, 640, REEL[0] // 2 + 70, 652), radius=6, fill=pal["accent"]), 0.05, "tick") if not cute else None,
         _layer(lambda c, d: text_block(d, text, "Bold", (SAFE_X, 720, REEL[0] - SAFE_X, 1380), 84, pal["ink"], valign="middle", min_size=44), 0.20, "pop"),
     ]
     return bg, [l for l in L if l]
@@ -77,6 +141,9 @@ def scene_cover(product, pal, cover, cfg):
         text_block(d, product.get("meta", ""), "Regular", (SAFE_X, ty + 14, REEL[0] - SAFE_X, ty + 90), 32, pal["accent"], min_size=24)
 
     L = [_layer(draw_art, 0.05, "pop"), _layer(draw_title, 0.45, "pop"), _layer(draw_meta, 0.75, "tick", "fade")]
+    if cfg.get("reel_look") == "cute":
+        tp = _tape(pal)
+        L.append(_layer(lambda c, d: c.alpha_composite(tp, (REEL[0] // 2 - tp.width // 2, 400 - tp.height // 2)), 0.30, "tick", "fade"))
     return bg, [l for l in L if l]
 
 

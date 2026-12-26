@@ -85,6 +85,8 @@ def _voice(product, script, cfg, workdir, stem):
 
 
 def render_reel_motion(product, script, pal, cover, cfg, stem, workdir, out):
+    if cfg.get("reel_look") == "cute":
+        pal = motion.cute_palette(sum(map(ord, stem)) % 5)
     scenes = [motion.scene_hook(product, script["hook"], pal, cover, cfg), motion.scene_cover(product, pal, cover, cfg)]
     for i, item in enumerate(script["items"]):
         scenes.append(motion.scene_point(product, script["header"], item, i, len(script["items"]), pal, cover, cfg))
@@ -252,7 +254,8 @@ def cmd_pack(args):
     only = getattr(args, "only", "both")
     rs = getattr(args, "reel_style", "")
     if rs == "sales":
-        cfg["reel_style"] = "motion"        # direct book-selling reel: hook, cover, key points, price + link
+        cfg["reel_style"] = "motion"
+        cfg["reel_look"] = "cute"           # direct book-selling reel: hook, cover, key points, price + link
     elif rs == "story":
         cfg["reel_style"] = "studio"
     if only != "both":
