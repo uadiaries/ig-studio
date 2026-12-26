@@ -6,12 +6,12 @@ on:
       days:
         description: "How many days to prepare (30 = a full month)"
         type: string
-        default: "3"
+        default: "30"
       only:
         description: "What to make: carousel (fast, ~3 min), reel (slow), or both"
         type: choice
         options: [carousel, reel, both]
-        default: carousel
+        default: reel
       reel_style:
         description: "Reel type: sales = direct book-selling reel, story = story reel with characters"
         type: choice

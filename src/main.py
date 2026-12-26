@@ -87,7 +87,7 @@ def _voice(product, script, cfg, workdir, stem):
 def render_reel_motion(product, script, pal, cover, cfg, stem, workdir, out):
     if cfg.get("reel_look") == "cute":
         pal = motion.cute_palette(sum(map(ord, stem)) % 5)
-    soft = bool(script.get("soft"))            # relatable / value reel: no cover scene, no price, silent + sound effects
+    soft = bool(script.get("soft"))            # relatable / value reel: no cover scene, no price
     if soft:
         cfg = dict(cfg, show_price=False)
         scenes = [motion.scene_hook(product, script["hook"], pal, cover, cfg)]
@@ -100,7 +100,7 @@ def render_reel_motion(product, script, pal, cover, cfg, stem, workdir, out):
     scenes.append(motion.scene_cta(product, pal, cover, cfg))
     kinds += ["point"] * len(script["items"]) + ["cta"]
     durs = [SCENE_SECONDS[k] + 0.2 for k in kinds]
-    clips, clip_len, note = (None, None, "off (soft reel)") if soft else _voice(product, script, cfg, workdir, stem)
+    clips, clip_len, note = _voice(product, script, cfg, workdir, stem)
     if clip_len:
         durs = [max(d, c + 0.3 + 0.6) for d, c in zip(durs, clip_len)]
     total = sum(durs)

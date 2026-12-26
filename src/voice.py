@@ -29,10 +29,14 @@ def speech_lines(product, script, cfg):
     cur = cfg.get("voice", {}).get("price_word", "rupees")
     lines = [script["hook"]]
     sub = product.get("subtitle")
-    lines.append(f"{product['title']}. {sub}" if sub else product["title"])
+    soft = bool(script.get("soft"))          # relatable / value reel: no cover scene, no price
+    if not soft:
+        lines.append(f"{product['title']}. {sub}" if sub else product["title"])
     lines += list(script["items"])
     cta = (cfg.get("voice", {}).get("cta") or "Link in bio.")
-    if cfg.get("show_price", True) and product.get("price"):
+    if soft:
+        lines.append(f"{product['title']}. {cta}")
+    elif cfg.get("show_price", True) and product.get("price"):
         lines.append(f"{product['title']}, sirf {product['price']} {cur}. {cta}")
     else:
         lines.append(f"{product['title']}. {cta}")
@@ -61,7 +65,15 @@ def synth_edge(text, cfg, out_path):
             last = "empty audio"
         except Exception as e:  # network / service refusals
             last = f"{e.__class__.__name__}: {str(e)[:150]}"
-    raise VoiceError(f"edge-tts failed: {last}")
+    try:                                       # last resort: Google Translate voice (Indian English)
+        from gtts import gTTS
+        raw = out_path + ".g.mp3"
+        gTTS(text=text, lang="en", tld="co.in").save(raw)
+        os.replace(raw, out_path)
+        print("[voice] edge-tts unavailable, used gTTS for this line")
+        return out_path
+    except Exception as e2:  # noqa: BLE001
+        raise VoiceError(f"edge-tts failed: {last}; gTTS failed: {e2.__class__.__name__}")
 
 
 def synth(text, cfg, out_path):

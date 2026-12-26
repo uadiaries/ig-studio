@@ -27,7 +27,7 @@
     "enabled": true,
     "provider": "edge",
     "voice": "en-IN-NeerjaNeural",
-    "rate": "+0%",
+    "rate": "+10%",
     "price_word": "rupees",
     "cta": "Link in bio."
   },
